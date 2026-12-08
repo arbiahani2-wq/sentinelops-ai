@@ -1,0 +1,67 @@
+services:
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE}
+    container_name: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+      - --web.enable-otlp-receiver
+      - --web.enable-lifecycle
+    ports:
+      - "${PROMETHEUS_PORT}:9090"
+    volumes:
+      - ${HOME}/sentinelops-ai/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - sentinelops-prometheus-data:/prometheus
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  grafana:
+    image: ${GRAFANA_IMAGE}
+    container_name: grafana
+    ports:
+      - "${GRAFANA_PORT}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_SERVER_ROOT_URL: "http://localhost:${GRAFANA_PORT}/"
+    volumes:
+      - sentinelops-grafana-data:/var/lib/grafana
+      - ${HOME}/sentinelops-ai/monitoring/grafana/provisioning/datasources/prometheus.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+
+  otel-collector:
+    command:
+      - --config=/etc/otelcol-config-sentinelops-base.yml
+      - --config=/etc/otelcol-config-sentinelops.yml
+      - --feature-gates=service.profilesSupport
+    volumes:
+      - ${HOME}/sentinelops-ai/monitoring/otel/otelcol-config-base.yaml:/etc/otelcol-config-sentinelops-base.yml:ro
+      - ${HOME}/sentinelops-ai/monitoring/otel/otelcol-config-sentinelops.yaml:/etc/otelcol-config-sentinelops.yml:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+
+  load-generator:
+    environment:
+      - LOCUST_BROWSER_TRAFFIC_ENABLED=false
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  sentinelops-prometheus-data:
+  sentinelops-grafana-data:

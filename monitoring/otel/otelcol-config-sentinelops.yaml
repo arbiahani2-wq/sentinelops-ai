@@ -1,0 +1,14 @@
+exporters:
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+    sending_queue:
+      batch:
+
+service:
+  pipelines:
+    metrics:
+      exporters:
+        - debug
+        - otlp_http/prometheus
