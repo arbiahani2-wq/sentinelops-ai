@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class ContainerMetrics(BaseModel):
@@ -8,9 +8,19 @@ class ContainerMetrics(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    cpu_utilization_ratio: float | None = None
+    cpu_utilization_percent: float | None = None
     memory_usage_bytes: float | None = None
     memory_limit_bytes: float | None = None
+
+    @computed_field(return_type=float | None)
+    @property
+    def memory_utilization_ratio(self) -> float | None:
+        """Return memory usage as a ratio of the configured limit."""
+        if self.memory_usage_bytes is None or self.memory_limit_bytes is None:
+            return None
+        if self.memory_limit_bytes <= 0:
+            return None
+        return self.memory_usage_bytes / self.memory_limit_bytes
 
 
 class ServiceMetrics(BaseModel):

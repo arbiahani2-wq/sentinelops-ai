@@ -15,7 +15,7 @@ from sentinelops.models.metrics import ContainerMetrics, MetricsSnapshot
 HISTORY_KEY = (
     ResourceType.CONTAINER,
     "checkout",
-    "cpu_utilization_ratio",
+    "cpu_utilization_percent",
 )
 
 NORMAL_HISTORY = [
@@ -46,7 +46,7 @@ def make_snapshot(value=100.0):
     return MetricsSnapshot(
         containers={
             "checkout": ContainerMetrics(
-                cpu_utilization_ratio=value,
+                cpu_utilization_percent=value,
             )
         }
     )
@@ -65,7 +65,7 @@ def test_engine_runs_threshold_detector_without_history():
         threshold_rules=[
             ThresholdRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
                 warning_threshold=70.0,
                 critical_threshold=90.0,
             )
@@ -84,7 +84,7 @@ def test_engine_aggregates_all_four_detection_methods():
         threshold_rules=[
             ThresholdRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
                 warning_threshold=70.0,
                 critical_threshold=90.0,
             )
@@ -92,19 +92,19 @@ def test_engine_aggregates_all_four_detection_methods():
         zscore_rules=[
             ZScoreRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
             )
         ],
         ewma_rules=[
             EWMARule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
             )
         ],
         isolation_forest_rules=[
             IsolationForestRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
             )
         ],
     )
@@ -129,7 +129,7 @@ def test_engine_sorts_results_deterministically():
         threshold_rules=[
             ThresholdRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
                 warning_threshold=70.0,
                 critical_threshold=90.0,
             )
@@ -137,7 +137,7 @@ def test_engine_sorts_results_deterministically():
         zscore_rules=[
             ZScoreRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
             )
         ],
     )
@@ -165,7 +165,7 @@ def test_engine_accepts_disabled_rules():
         threshold_rules=[
             ThresholdRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
                 warning_threshold=70.0,
                 critical_threshold=90.0,
                 enabled=False,
@@ -183,7 +183,7 @@ def test_engine_handles_missing_history():
         zscore_rules=[
             ZScoreRule(
                 resource_type=ResourceType.CONTAINER,
-                metric_name="cpu_utilization_ratio",
+                metric_name="cpu_utilization_percent",
             )
         ]
     )

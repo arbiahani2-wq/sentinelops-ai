@@ -1,0 +1,95 @@
+version = 1
+
+# ---------------- THRESHOLD ----------------
+
+[[threshold_rules]]
+resource_type = "container"
+metric_name = "cpu_utilization_percent"
+warning_threshold = 70.0
+critical_threshold = 90.0
+operator = "greater_than"
+enabled = true
+
+[[threshold_rules]]
+resource_type = "container"
+metric_name = "memory_utilization_ratio"
+warning_threshold = 0.80
+critical_threshold = 0.95
+operator = "greater_than"
+enabled = true
+
+[[threshold_rules]]
+resource_type = "service"
+metric_name = "error_rate_percent"
+warning_threshold = 2.0
+critical_threshold = 5.0
+operator = "greater_than"
+enabled = true
+
+[[threshold_rules]]
+resource_type = "service"
+metric_name = "latency_p95_ms"
+warning_threshold = 1000.0
+critical_threshold = 3000.0
+operator = "greater_than"
+enabled = true
+
+# ---------------- Z-SCORE ----------------
+
+[[zscore_rules]]
+resource_type = "container"
+metric_name = "cpu_utilization_percent"
+direction = "increase"
+z_score_threshold = 3.0
+min_samples = 10
+enabled = true
+
+[[zscore_rules]]
+resource_type = "container"
+metric_name = "memory_utilization_ratio"
+direction = "increase"
+z_score_threshold = 3.0
+min_samples = 10
+enabled = true
+
+# ---------------- EWMA ----------------
+
+[[ewma_rules]]
+resource_type = "container"
+metric_name = "cpu_utilization_percent"
+direction = "increase"
+alpha = 0.3
+deviation_threshold = 3.0
+min_samples = 10
+enabled = false
+
+[[ewma_rules]]
+resource_type = "container"
+metric_name = "memory_utilization_ratio"
+direction = "increase"
+alpha = 0.3
+deviation_threshold = 3.0
+min_samples = 10
+enabled = false
+
+# ---------------- ISOLATION FOREST ----------------
+
+[[isolation_forest_rules]]
+resource_type = "container"
+metric_name = "cpu_utilization_percent"
+direction = "increase"
+contamination = 0.05
+n_estimators = 100
+min_samples = 20
+random_state = 42
+enabled = false
+
+[[isolation_forest_rules]]
+resource_type = "container"
+metric_name = "memory_utilization_ratio"
+direction = "increase"
+contamination = 0.05
+n_estimators = 100
+min_samples = 20
+random_state = 42
+enabled = false

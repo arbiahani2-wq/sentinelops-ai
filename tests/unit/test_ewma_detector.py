@@ -14,7 +14,7 @@ from sentinelops.models.metrics import (
 HISTORY_KEY = (
     ResourceType.CONTAINER,
     "checkout",
-    "cpu_utilization_ratio",
+    "cpu_utilization_percent",
 )
 
 NORMAL_HISTORY = [10, 11, 9, 10, 10, 11, 9, 10, 10, 10]
@@ -24,7 +24,7 @@ def make_snapshot(value):
     return MetricsSnapshot(
         containers={
             "checkout": ContainerMetrics(
-                cpu_utilization_ratio=value,
+                cpu_utilization_percent=value,
             )
         }
     )
@@ -33,7 +33,7 @@ def make_snapshot(value):
 def make_rule(**kwargs):
     return EWMARule(
         resource_type=ResourceType.CONTAINER,
-        metric_name="cpu_utilization_ratio",
+        metric_name="cpu_utilization_percent",
         **kwargs,
     )
 
@@ -49,7 +49,7 @@ def test_detects_positive_anomaly():
     assert len(anomalies) == 1
     anomaly = anomalies[0]
 
-    assert anomaly.severity == AnomalySeverity.HIGH
+    assert anomaly.severity == AnomalySeverity.MEDIUM
     assert anomaly.detection_method == DetectionMethod.EWMA
     assert anomaly.observed_value == 15.0
     assert anomaly.score > 3.0
@@ -124,7 +124,7 @@ def test_skips_missing_metric():
     snapshot = MetricsSnapshot(
         containers={
             "checkout": ContainerMetrics(
-                cpu_utilization_ratio=None,
+                cpu_utilization_percent=None,
             )
         }
     )
@@ -182,3 +182,26 @@ def test_uses_configured_alpha():
 
     assert len(anomalies) == 1
     assert anomalies[0].detection_method == DetectionMethod.EWMA
+
+
+def test_ignores_negative_anomaly_when_direction_is_increase():
+    detector = EWMADetector([make_rule(direction="increase")])
+
+    anomalies = detector.detect(
+        make_snapshot(5.0),
+        {HISTORY_KEY: NORMAL_HISTORY},
+    )
+
+    assert anomalies == []
+
+
+def test_ignores_low_current_value_when_historical_ewma_is_still_high():
+    history = [1.0] * 19 + [100.0]
+    detector = EWMADetector([make_rule(direction="increase", deviation_threshold=1.0)])
+
+    anomalies = detector.detect(
+        make_snapshot(1.0),
+        {HISTORY_KEY: history},
+    )
+
+    assert anomalies == []

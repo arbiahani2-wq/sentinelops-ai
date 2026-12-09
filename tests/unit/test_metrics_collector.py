@@ -61,7 +61,7 @@ async def test_collect_builds_complete_metrics_snapshot() -> None:
     responses = {
         MetricsCollector.CPU_QUERY: make_vector(
             "container_name",
-            {"cart": 0.25, "email": 0.10},
+            {"cart": 25.0, "email": 0.10},
         ),
         MetricsCollector.MEMORY_QUERY: make_vector(
             "container_name",
@@ -94,7 +94,7 @@ async def test_collect_builds_complete_metrics_snapshot() -> None:
     assert set(snapshot.containers) == {"cart", "email"}
     assert set(snapshot.services) == {"frontend", "cart"}
 
-    assert snapshot.containers["cart"].cpu_utilization_ratio == 0.25
+    assert snapshot.containers["cart"].cpu_utilization_percent == 25.0
     assert snapshot.containers["cart"].memory_usage_bytes == 80000000
     assert snapshot.containers["cart"].memory_limit_bytes == 100000000
 

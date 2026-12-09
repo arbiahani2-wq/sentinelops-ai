@@ -38,7 +38,10 @@ class ZScoreDetector:
                 if observed_value is None:
                     continue
 
-                value = float(observed_value)
+                try:
+                    value = float(observed_value)
+                except TypeError, ValueError, OverflowError:
+                    continue
 
                 if not math.isfinite(value):
                     continue
@@ -49,19 +52,19 @@ class ZScoreDetector:
                     rule.metric_name,
                 )
 
-                historical_values = [
-                    float(sample)
-                    for sample in history.get(history_key, [])
-                    if math.isfinite(float(sample))
-                ]
+                historical_values = self._get_valid_history(history.get(history_key, []))
 
                 if len(historical_values) < rule.min_samples:
                     continue
 
                 historical_mean = mean(historical_values)
+                if rule.direction == "increase" and value <= historical_mean:
+                    continue
+                if rule.direction == "decrease" and value >= historical_mean:
+                    continue
+
                 historical_std = stdev(historical_values)
 
-                # Z-score is undefined when historical variance is zero.
                 if historical_std == 0:
                     continue
 
@@ -85,7 +88,7 @@ class ZScoreDetector:
                         threshold_value=boundary,
                         score=abs(z_score),
                         detection_method=DetectionMethod.Z_SCORE,
-                        severity=AnomalySeverity.HIGH,
+                        severity=AnomalySeverity.MEDIUM,
                         message=(
                             f"{rule.metric_name}={value} is statistically "
                             f"anomalous (Z-score={z_score:.2f}, "
@@ -95,6 +98,21 @@ class ZScoreDetector:
                 )
 
         return anomalies
+
+    @staticmethod
+    def _get_valid_history(values: Sequence[float]) -> list[float]:
+        valid_values = []
+
+        for sample in values:
+            try:
+                value = float(sample)
+            except TypeError, ValueError, OverflowError:
+                continue
+
+            if math.isfinite(value):
+                valid_values.append(value)
+
+        return valid_values
 
     @staticmethod
     def _get_resources(snapshot, resource_type):

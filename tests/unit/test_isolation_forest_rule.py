@@ -9,7 +9,7 @@ from sentinelops.models.detection import IsolationForestRule
 def valid_rule_data():
     return {
         "resource_type": ResourceType.CONTAINER,
-        "metric_name": "cpu_utilization_ratio",
+        "metric_name": "cpu_utilization_percent",
     }
 
 

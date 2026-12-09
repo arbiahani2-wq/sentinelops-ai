@@ -12,12 +12,12 @@ from sentinelops.models.metrics import (
 
 def test_container_metrics_accepts_resource_values() -> None:
     metrics = ContainerMetrics(
-        cpu_utilization_ratio=0.25,
+        cpu_utilization_percent=25.0,
         memory_usage_bytes=73400320,
         memory_limit_bytes=104857600,
     )
 
-    assert metrics.cpu_utilization_ratio == 0.25
+    assert metrics.cpu_utilization_percent == 25.0
     assert metrics.memory_usage_bytes == 73400320
     assert metrics.memory_limit_bytes == 104857600
 
@@ -25,14 +25,14 @@ def test_container_metrics_accepts_resource_values() -> None:
 def test_container_metrics_defaults_missing_values_to_none() -> None:
     metrics = ContainerMetrics()
 
-    assert metrics.cpu_utilization_ratio is None
+    assert metrics.cpu_utilization_percent is None
     assert metrics.memory_usage_bytes is None
     assert metrics.memory_limit_bytes is None
 
 
 def test_container_metrics_rejects_invalid_numeric_value() -> None:
     with pytest.raises(ValidationError):
-        ContainerMetrics(cpu_utilization_ratio="not-a-number")
+        ContainerMetrics(cpu_utilization_percent="not-a-number")
 
 
 def test_service_metrics_accepts_http_values() -> None:

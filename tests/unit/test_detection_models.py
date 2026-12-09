@@ -12,7 +12,7 @@ from sentinelops.models.detection import (
 def valid_rule_data():
     return {
         "resource_type": ResourceType.CONTAINER,
-        "metric_name": "cpu_utilization_ratio",
+        "metric_name": "cpu_utilization_percent",
         "warning_threshold": 70.0,
         "critical_threshold": 90.0,
     }
@@ -21,7 +21,7 @@ def valid_rule_data():
 def test_threshold_rule_creation(valid_rule_data):
     rule = ThresholdRule(**valid_rule_data)
 
-    assert rule.metric_name == "cpu_utilization_ratio"
+    assert rule.metric_name == "cpu_utilization_percent"
     assert rule.operator == ThresholdOperator.GREATER_THAN
     assert rule.enabled is True
 

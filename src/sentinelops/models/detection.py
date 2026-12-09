@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -52,6 +53,8 @@ class ZScoreRule(BaseModel):
     z_score_threshold: float = Field(default=3.0, gt=0)
     min_samples: int = Field(default=10, ge=2)
 
+    direction: Literal["increase", "decrease", "both"] = "both"
+
     enabled: bool = True
 
 
@@ -68,6 +71,8 @@ class EWMARule(BaseModel):
     alpha: float = Field(default=0.3, gt=0, le=1)
     deviation_threshold: float = Field(default=3.0, gt=0)
     min_samples: int = Field(default=10, ge=2)
+
+    direction: Literal["increase", "decrease", "both"] = "both"
 
     enabled: bool = True
 
@@ -86,5 +91,7 @@ class IsolationForestRule(BaseModel):
     n_estimators: int = Field(default=100, ge=10)
     min_samples: int = Field(default=20, ge=2)
     random_state: int = 42
+
+    direction: Literal["increase", "decrease", "both"] = "both"
 
     enabled: bool = True

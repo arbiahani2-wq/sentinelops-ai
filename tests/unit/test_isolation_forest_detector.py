@@ -14,7 +14,7 @@ from sentinelops.models.metrics import (
 HISTORY_KEY = (
     ResourceType.CONTAINER,
     "checkout",
-    "cpu_utilization_ratio",
+    "cpu_utilization_percent",
 )
 
 NORMAL_HISTORY = [
@@ -45,7 +45,7 @@ def make_snapshot(value):
     return MetricsSnapshot(
         containers={
             "checkout": ContainerMetrics(
-                cpu_utilization_ratio=value,
+                cpu_utilization_percent=value,
             )
         }
     )
@@ -54,7 +54,7 @@ def make_snapshot(value):
 def make_rule(**kwargs):
     return IsolationForestRule(
         resource_type=ResourceType.CONTAINER,
-        metric_name="cpu_utilization_ratio",
+        metric_name="cpu_utilization_percent",
         **kwargs,
     )
 
@@ -68,7 +68,7 @@ def test_detects_positive_outlier():
     )
 
     assert len(anomalies) == 1
-    assert anomalies[0].severity == AnomalySeverity.HIGH
+    assert anomalies[0].severity == AnomalySeverity.MEDIUM
     assert anomalies[0].observed_value == 100.0
 
 
@@ -130,7 +130,7 @@ def test_skips_missing_metric():
     snapshot = MetricsSnapshot(
         containers={
             "checkout": ContainerMetrics(
-                cpu_utilization_ratio=None,
+                cpu_utilization_percent=None,
             )
         }
     )
@@ -218,7 +218,7 @@ def test_anomaly_contains_detection_metadata():
     assert anomaly.detection_method == DetectionMethod.ISOLATION_FOREST
     assert anomaly.resource_type == ResourceType.CONTAINER
     assert anomaly.resource_name == "checkout"
-    assert anomaly.metric_name == "cpu_utilization_ratio"
+    assert anomaly.metric_name == "cpu_utilization_percent"
     assert anomaly.expected_value is not None
     assert anomaly.score is not None
     assert anomaly.message
@@ -227,8 +227,8 @@ def test_anomaly_contains_detection_metadata():
 def test_supports_multiple_containers():
     snapshot = MetricsSnapshot(
         containers={
-            "checkout": ContainerMetrics(cpu_utilization_ratio=100.0),
-            "frontend": ContainerMetrics(cpu_utilization_ratio=10.0),
+            "checkout": ContainerMetrics(cpu_utilization_percent=100.0),
+            "frontend": ContainerMetrics(cpu_utilization_percent=10.0),
         }
     )
 
@@ -236,12 +236,12 @@ def test_supports_multiple_containers():
         (
             ResourceType.CONTAINER,
             "checkout",
-            "cpu_utilization_ratio",
+            "cpu_utilization_percent",
         ): NORMAL_HISTORY,
         (
             ResourceType.CONTAINER,
             "frontend",
-            "cpu_utilization_ratio",
+            "cpu_utilization_percent",
         ): NORMAL_HISTORY,
     }
 
@@ -252,3 +252,14 @@ def test_supports_multiple_containers():
 
     assert len(anomalies) == 1
     assert anomalies[0].resource_name == "checkout"
+
+
+def test_ignores_negative_outlier_when_direction_is_increase():
+    detector = IsolationForestDetector([make_rule(direction="increase")])
+
+    anomalies = detector.detect(
+        make_snapshot(0.0),
+        {HISTORY_KEY: NORMAL_HISTORY},
+    )
+
+    assert anomalies == []

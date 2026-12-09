@@ -123,7 +123,7 @@ class MetricsCollector:
 
         containers = {
             name: ContainerMetrics(
-                cpu_utilization_ratio=cpu.get(name),
+                cpu_utilization_percent=cpu.get(name),
                 memory_usage_bytes=memory.get(name),
                 memory_limit_bytes=memory_limit.get(name),
             )

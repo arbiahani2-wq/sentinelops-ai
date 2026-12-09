@@ -80,7 +80,18 @@ class EWMADetector:
                 if ewma_std == 0 or not math.isfinite(ewma_std):
                     continue
 
+                # The current observation must also match the configured direction.
+                if rule.direction == "increase" and value <= baseline_mean:
+                    continue
+                if rule.direction == "decrease" and value >= baseline_mean:
+                    continue
+
                 deviation = ewma - baseline_mean
+                if rule.direction == "increase" and deviation <= 0:
+                    continue
+                if rule.direction == "decrease" and deviation >= 0:
+                    continue
+
                 score = abs(deviation) / ewma_std
 
                 if score <= rule.deviation_threshold:
@@ -101,7 +112,7 @@ class EWMADetector:
                         threshold_value=boundary,
                         score=score,
                         detection_method=DetectionMethod.EWMA,
-                        severity=AnomalySeverity.HIGH,
+                        severity=AnomalySeverity.MEDIUM,
                         message=(
                             f"{rule.metric_name}={value} shows an EWMA "
                             f"deviation (EWMA={ewma:.2f}, "

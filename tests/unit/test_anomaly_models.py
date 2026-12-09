@@ -18,7 +18,7 @@ def valid_anomaly_data():
     return {
         "resource_type": ResourceType.CONTAINER,
         "resource_name": "checkout",
-        "metric_name": "cpu_utilization_ratio",
+        "metric_name": "cpu_utilization_percent",
         "observed_value": 95.5,
         "detection_method": DetectionMethod.THRESHOLD,
         "severity": AnomalySeverity.HIGH,
