@@ -1,6 +1,13 @@
-from sentinelops.agents.factory import create_runbook_generator_agent
+from sentinelops.agents.factory import (
+    create_runbook_generator_agent,
+    create_sentinelops_orchestrator,
+)
 from sentinelops.core.config import Settings
 from sentinelops.llm import OllamaClient, RunbookEnricher
+from sentinelops.remediation.action_registry import (
+    ActionDefinition,
+    ActionRegistry,
+)
 
 
 def test_factory_keeps_deterministic_mode_by_default(monkeypatch):
@@ -66,3 +73,74 @@ def test_explicit_enricher_takes_priority_over_settings(monkeypatch):
     )
 
     assert agent._enricher is fake_enricher
+
+
+
+def test_factory_injects_action_registry(monkeypatch):
+    settings = Settings(_env_file=None)
+
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.get_settings",
+        lambda: settings,
+    )
+
+    registry = ActionRegistry(
+        [
+            ActionDefinition(
+                action_ref="restart_service",
+                description="Restart an affected service.",
+            )
+        ]
+    )
+
+    agent = create_runbook_generator_agent(
+        action_registry=registry,
+    )
+
+    assert agent._action_registry is registry
+    assert agent._action_registry.is_registered("restart_service")
+
+
+
+
+
+def test_orchestrator_factory_forwards_action_registry(monkeypatch):
+    registry = ActionRegistry(
+        [
+            ActionDefinition(
+                action_ref="restart_service",
+                description="Restart an affected service.",
+            )
+        ]
+    )
+
+    captured = {}
+
+    def fake_runbook_factory(
+        *,
+        catalog=None,
+        enricher=None,
+        action_registry=None,
+    ):
+        captured["action_registry"] = action_registry
+        return object()
+
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_anomaly_detector_agent",
+        lambda *args, **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_diagnostician_agent",
+        lambda **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_runbook_generator_agent",
+        fake_runbook_factory,
+    )
+
+    create_sentinelops_orchestrator(
+        prometheus_client=object(),
+        action_registry=registry,
+    )
+
+    assert captured["action_registry"] is registry

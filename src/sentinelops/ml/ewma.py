@@ -132,7 +132,7 @@ class EWMADetector:
         for sample in values:
             try:
                 value = float(sample)
-            except TypeError, ValueError:
+            except (TypeError, ValueError):
                 continue
 
             if math.isfinite(value):

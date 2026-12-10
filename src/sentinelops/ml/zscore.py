@@ -40,7 +40,7 @@ class ZScoreDetector:
 
                 try:
                     value = float(observed_value)
-                except TypeError, ValueError, OverflowError:
+                except (TypeError, ValueError, OverflowError):
                     continue
 
                 if not math.isfinite(value):
@@ -106,7 +106,7 @@ class ZScoreDetector:
         for sample in values:
             try:
                 value = float(sample)
-            except TypeError, ValueError, OverflowError:
+            except (TypeError, ValueError, OverflowError):
                 continue
 
             if math.isfinite(value):

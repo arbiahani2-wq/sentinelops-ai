@@ -1,7 +1,12 @@
 from typing import Protocol
 
 from sentinelops.models.diagnosis import DiagnosticReport, IncidentHypothesis
-from sentinelops.models.runbook import RunbookReport, RunbookStep
+from sentinelops.models.runbook import (
+    RunbookReport,
+    RunbookStatus,
+    RunbookStep,
+)
+from sentinelops.remediation.action_registry import ActionRegistry
 from sentinelops.remediation.runbook_catalog import RunbookCatalog
 
 
@@ -42,9 +47,15 @@ class RunbookGeneratorAgent:
         self,
         catalog: RunbookCatalogProtocol | None = None,
         enricher: RunbookEnricherProtocol | None = None,
+        action_registry: ActionRegistry | None = None,
     ) -> None:
         self._catalog = catalog if catalog is not None else RunbookCatalog()
         self._enricher = enricher
+        self._action_registry = (
+            action_registry
+            if action_registry is not None
+            else ActionRegistry()
+        )
 
     async def run(
         self,
@@ -78,8 +89,16 @@ class RunbookGeneratorAgent:
                 for hypothesis in diagnostic_report.hypotheses
             ]
 
+            # Validate action references before optional LLM enrichment.
+            for runbook in runbooks:
+                self._validate_action_references(runbook)
+
             if self._enricher is not None:
                 runbooks = await self._enricher.enrich(runbooks)
+
+            # Revalidate the final output after enrichment.
+            for runbook in runbooks:
+                self._validate_action_references(runbook)
 
             return runbooks
 
@@ -134,3 +153,17 @@ class RunbookGeneratorAgent:
             steps=steps,
             blockers=blockers,
         )
+
+
+    def _validate_action_references(self, runbook: RunbookReport) -> None:
+        """Block runbooks that reference actions outside the allowlist."""
+
+        try:
+            self._action_registry.validate_steps(runbook.steps)
+        except ValueError as exc:
+            blocker = f"Action registry validation failed: {exc}"
+
+            if blocker not in runbook.blockers:
+                runbook.blockers.append(blocker)
+
+            runbook.status = RunbookStatus.BLOCKED

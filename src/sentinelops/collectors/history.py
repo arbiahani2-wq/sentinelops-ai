@@ -165,7 +165,7 @@ class PrometheusHistoryCollector:
                 try:
                     timestamp = float(sample[0])
                     value = float(sample[1])
-                except TypeError, ValueError, OverflowError:
+                except (TypeError, ValueError, OverflowError):
                     invalid_sample_count += 1
                     continue
 
@@ -175,7 +175,7 @@ class PrometheusHistoryCollector:
 
                 try:
                     datetime.fromtimestamp(timestamp, UTC)
-                except OSError, OverflowError, ValueError:
+                except (OSError, OverflowError, ValueError):
                     invalid_sample_count += 1
                     continue
 

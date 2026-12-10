@@ -139,7 +139,7 @@ class IsolationForestDetector:
         for sample in values:
             try:
                 value = float(sample)
-            except TypeError, ValueError, OverflowError:
+            except (TypeError, ValueError, OverflowError):
                 continue
 
             if math.isfinite(value):

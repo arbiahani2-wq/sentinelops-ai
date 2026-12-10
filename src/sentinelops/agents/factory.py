@@ -13,6 +13,7 @@ from sentinelops.core.orchestrator import SentinelOpsOrchestrator
 from sentinelops.core.rules_loader import DetectionRulesLoader
 from sentinelops.llm import OllamaClient, RunbookEnricher
 from sentinelops.ml.engine import AnomalyDetectionEngine, MetricHistory
+from sentinelops.remediation.action_registry import ActionRegistry
 from sentinelops.remediation.runbook_catalog import RunbookCatalog
 
 
@@ -70,6 +71,7 @@ def create_runbook_generator_agent(
     *,
     catalog: RunbookCatalog | None = None,
     enricher: RunbookEnricherProtocol | None = None,
+    action_registry: ActionRegistry | None = None,
 ) -> RunbookGeneratorAgent:
     """Build a Runbook Generator with optional LLM enrichment."""
 
@@ -88,6 +90,7 @@ def create_runbook_generator_agent(
     return RunbookGeneratorAgent(
         catalog=catalog,
         enricher=enricher,
+        action_registry=action_registry,
     )
 
 def create_sentinelops_orchestrator(
@@ -101,6 +104,7 @@ def create_sentinelops_orchestrator(
     health_provider: HealthProvider | None = None,
     catalog: RunbookCatalog | None = None,
     enricher: RunbookEnricherProtocol | None = None,
+    action_registry: ActionRegistry | None = None,
 ) -> SentinelOpsOrchestrator:
     """Build the complete SentinelOps deterministic pipeline."""
 
@@ -120,6 +124,7 @@ def create_sentinelops_orchestrator(
     runbook_generator = create_runbook_generator_agent(
         catalog=catalog,
         enricher=enricher,
+        action_registry=action_registry,
     )
 
     return SentinelOpsOrchestrator(

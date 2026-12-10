@@ -241,9 +241,9 @@ class RunbookReport(BaseModel):
             )
 
         # Approval is required if at least one step requires it.
-        self.human_approval_required = any(
-            step.requires_human_approval
-            for step in self.steps
+        self.human_approval_required = (
+            self.human_approval_required
+            or any(step.requires_human_approval for step in self.steps)
         )
 
         # Derive report status.
