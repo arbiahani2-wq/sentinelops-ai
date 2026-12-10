@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from sentinelops.agents.anomaly_detector import AnomalyDetectorAgent
+from sentinelops.agents.diagnostician import DiagnosticianAgent, HealthProvider
 from sentinelops.collectors.history import PrometheusHistoryCollector
 from sentinelops.collectors.metrics import MetricsCollector, PrometheusQueryClient
 from sentinelops.core.rules_loader import DetectionRulesLoader
@@ -45,4 +46,15 @@ def create_anomaly_detector_agent(
         detection_engine=engine,
         history=history,
         history_provider=history_provider,
+    )
+
+
+def create_diagnostician_agent(
+    *,
+    health_provider: HealthProvider | None = None,
+) -> DiagnosticianAgent:
+    """Build a Diagnostician agent with optional infrastructure health."""
+
+    return DiagnosticianAgent(
+        health_provider=health_provider,
     )
