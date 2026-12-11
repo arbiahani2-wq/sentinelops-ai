@@ -1,7 +1,9 @@
+from collections.abc import Mapping
 from pathlib import Path
 
 from sentinelops.agents.anomaly_detector import AnomalyDetectorAgent
 from sentinelops.agents.diagnostician import DiagnosticianAgent, HealthProvider
+from sentinelops.agents.executor_control import ExecutorControlAgent
 from sentinelops.agents.runbook_generator import (
     RunbookEnricherProtocol,
     RunbookGeneratorAgent,
@@ -14,6 +16,15 @@ from sentinelops.core.rules_loader import DetectionRulesLoader
 from sentinelops.llm import OllamaClient, RunbookEnricher
 from sentinelops.ml.engine import AnomalyDetectionEngine, MetricHistory
 from sentinelops.remediation.action_registry import ActionRegistry
+from sentinelops.remediation.approval_gate import ApprovalGate
+from sentinelops.remediation.execution_engine import ExecutionEngine
+from sentinelops.remediation.executor_registry import (
+    ActionExecutor,
+    ExecutorRegistry,
+)
+from sentinelops.remediation.post_execution_verifier import (
+    PostExecutionVerifier,
+)
 from sentinelops.remediation.runbook_catalog import RunbookCatalog
 
 
@@ -93,6 +104,38 @@ def create_runbook_generator_agent(
         action_registry=action_registry,
     )
 
+def create_executor_control_agent(
+    *,
+    action_registry: ActionRegistry,
+    executors: Mapping[str, ActionExecutor] | None = None,
+    approval_gate: ApprovalGate | None = None,
+    health_provider: HealthProvider | None = None,
+) -> ExecutorControlAgent:
+    """Build Executor-Control with explicit execution dependencies."""
+
+    executor_registry = ExecutorRegistry(action_registry)
+
+    for action_ref, executor in (executors or {}).items():
+        executor_registry.register(action_ref, executor)
+
+    execution_engine = ExecutionEngine(
+        action_registry=action_registry,
+        executor_registry=executor_registry,
+        approval_gate=approval_gate,
+    )
+
+    verifier = (
+        PostExecutionVerifier(health_provider)
+        if health_provider is not None
+        else None
+    )
+
+    return ExecutorControlAgent(
+        execution_engine=execution_engine,
+        verifier=verifier,
+    )
+
+
 def create_sentinelops_orchestrator(
     prometheus_client: PrometheusQueryClient,
     *,
@@ -105,8 +148,41 @@ def create_sentinelops_orchestrator(
     catalog: RunbookCatalog | None = None,
     enricher: RunbookEnricherProtocol | None = None,
     action_registry: ActionRegistry | None = None,
+    enable_executor_control: bool = False,
+    executors: Mapping[str, ActionExecutor] | None = None,
+    approval_gate: ApprovalGate | None = None,
+    verification_health_provider: HealthProvider | None = None,
 ) -> SentinelOpsOrchestrator:
     """Build the complete SentinelOps deterministic pipeline."""
+
+    shared_action_registry = (
+        action_registry
+        if action_registry is not None
+        else ActionRegistry()
+    )
+
+    if not enable_executor_control and any(
+        dependency is not None
+        for dependency in (
+            executors,
+            approval_gate,
+            verification_health_provider,
+        )
+    ):
+        raise ValueError(
+            "Executor-Control dependencies require "
+            "enable_executor_control=True."
+        )
+
+    executor_control_agent = None
+
+    if enable_executor_control:
+        executor_control_agent = create_executor_control_agent(
+            action_registry=shared_action_registry,
+            executors=executors,
+            approval_gate=approval_gate,
+            health_provider=verification_health_provider,
+        )
 
     anomaly_detector = create_anomaly_detector_agent(
         prometheus_client,
@@ -124,11 +200,12 @@ def create_sentinelops_orchestrator(
     runbook_generator = create_runbook_generator_agent(
         catalog=catalog,
         enricher=enricher,
-        action_registry=action_registry,
+        action_registry=shared_action_registry,
     )
 
     return SentinelOpsOrchestrator(
         anomaly_detector=anomaly_detector,
         diagnostician=diagnostician,
         runbook_generator=runbook_generator,
+        executor_control_agent=executor_control_agent,
     )

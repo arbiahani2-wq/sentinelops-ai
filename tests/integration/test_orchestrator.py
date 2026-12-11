@@ -1,7 +1,9 @@
 
 from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 
 from sentinelops.agents.diagnostician import DiagnosticianAgent
 from sentinelops.agents.runbook_generator import RunbookGeneratorAgent
@@ -13,11 +15,21 @@ from sentinelops.models.anomaly import (
     DetectionMethod,
     ResourceType,
 )
+from sentinelops.models.execution import (
+    ExecutionMode,
+    ExecutionReport,
+    ExecutionStatus,
+)
+from sentinelops.models.executor_control import ExecutorControlReport
 from sentinelops.models.metrics import (
     ContainerMetrics,
     MetricsSnapshot,
 )
-from sentinelops.models.pipeline import PipelineStage, PipelineStatus
+from sentinelops.models.pipeline import (
+    PipelineReport,
+    PipelineStage,
+    PipelineStatus,
+)
 
 
 def build_anomaly_report(
@@ -216,3 +228,219 @@ async def test_orchestrator_preserves_partial_results_on_agent_3_failure():
     assert result.diagnostic_report is not None
     assert result.runbooks == []
     assert result.error is not None
+
+
+async def build_pipeline_with_runbooks():
+    """Build a valid pipeline containing generated runbooks."""
+
+    detector = StaticAnomalyDetector(build_anomaly_report())
+
+    orchestrator = SentinelOpsOrchestrator(
+        anomaly_detector=detector,
+        diagnostician=DiagnosticianAgent(),
+        runbook_generator=RunbookGeneratorAgent(),
+    )
+
+    pipeline = await orchestrator.run()
+
+    assert pipeline.runbooks
+    return pipeline
+
+
+def attach_executor_control_report(pipeline, runbook_ids):
+    """Attach a valid execution report to an existing pipeline."""
+
+    now = datetime.now(UTC)
+
+    execution = ExecutionReport(
+        mode=ExecutionMode.DRY_RUN,
+        status=ExecutionStatus.DRY_RUN,
+        runbook_ids=runbook_ids,
+        started_at=now,
+        completed_at=now,
+        duration_ms=10.0,
+    )
+
+    control_report = ExecutorControlReport(
+        execution_report=execution,
+    )
+
+    payload = pipeline.model_dump(mode="python", exclude_computed_fields=True)
+    payload["executor_control_report"] = control_report
+
+    return PipelineReport.model_validate(payload)
+
+
+@pytest.mark.asyncio
+async def test_pipeline_accepts_matching_executor_control_report():
+    pipeline = await build_pipeline_with_runbooks()
+
+    runbook_ids = [
+        runbook.runbook_id
+        for runbook in pipeline.runbooks
+    ]
+
+    result = attach_executor_control_report(
+        pipeline,
+        runbook_ids,
+    )
+
+    assert result.executor_control_report is not None
+
+    assert set(
+        result.executor_control_report.execution_report.runbook_ids
+    ) == set(runbook_ids)
+
+
+@pytest.mark.asyncio
+async def test_pipeline_rejects_foreign_runbook_reference():
+    pipeline = await build_pipeline_with_runbooks()
+
+    with pytest.raises(
+        ValidationError,
+        match="runbooks outside",
+    ):
+        attach_executor_control_report(
+            pipeline,
+            [uuid4()],
+        )
+
+
+@pytest.mark.asyncio
+async def test_pipeline_rejects_incomplete_runbook_references():
+    pipeline = await build_pipeline_with_runbooks()
+
+    incomplete_ids = [
+        pipeline.runbooks[0].runbook_id,
+    ]
+
+    with pytest.raises(
+        ValidationError,
+        match="runbooks outside",
+    ):
+        attach_executor_control_report(
+            pipeline,
+            incomplete_ids,
+        )
+
+
+class RecordingExecutorControlAgent:
+    """Test double recording Agent 4 calls."""
+
+    def __init__(self, error=None):
+        self.error = error
+        self.calls = []
+
+    async def run(self, runbooks, *, mode, approvals):
+        self.calls.append(
+            {
+                "runbooks": runbooks,
+                "mode": mode,
+                "approvals": approvals,
+            }
+        )
+
+        if self.error is not None:
+            raise self.error
+
+        now = datetime.now(UTC)
+
+        execution = ExecutionReport(
+            mode=mode,
+            status=(
+                ExecutionStatus.DRY_RUN
+                if mode == ExecutionMode.DRY_RUN
+                else ExecutionStatus.SUCCESS
+            ),
+            runbook_ids=[
+                runbook.runbook_id for runbook in runbooks
+            ],
+            started_at=now,
+            completed_at=now,
+            duration_ms=10.0,
+        )
+
+        return ExecutorControlReport(
+            execution_report=execution,
+        )
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_executes_agent_4_in_dry_run():
+    detector = StaticAnomalyDetector(build_anomaly_report())
+    executor_control = RecordingExecutorControlAgent()
+
+    orchestrator = SentinelOpsOrchestrator(
+        anomaly_detector=detector,
+        diagnostician=DiagnosticianAgent(),
+        runbook_generator=RunbookGeneratorAgent(),
+        executor_control_agent=executor_control,
+    )
+
+    result = await orchestrator.run()
+
+    assert result.status == PipelineStatus.SUCCESS
+    assert result.executor_control_report is not None
+
+    assert len(executor_control.calls) == 1
+    assert (
+        executor_control.calls[0]["mode"]
+        == ExecutionMode.DRY_RUN
+    )
+    assert executor_control.calls[0]["approvals"] is None
+
+    assert set(
+        result.executor_control_report.execution_report.runbook_ids
+    ) == {runbook.runbook_id for runbook in result.runbooks}
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_skips_agent_4_when_no_runbooks():
+    detector = StaticAnomalyDetector(
+        build_anomaly_report(include_anomalies=False)
+    )
+    executor_control = RecordingExecutorControlAgent()
+
+    orchestrator = SentinelOpsOrchestrator(
+        anomaly_detector=detector,
+        diagnostician=DiagnosticianAgent(),
+        runbook_generator=RunbookGeneratorAgent(),
+        executor_control_agent=executor_control,
+    )
+
+    result = await orchestrator.run()
+
+    assert result.status == PipelineStatus.SUCCESS
+    assert result.runbooks == []
+    assert result.executor_control_report is None
+    assert executor_control.calls == []
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_preserves_results_on_agent_4_failure():
+    anomaly_report = build_anomaly_report()
+    detector = StaticAnomalyDetector(anomaly_report)
+
+    executor_control = RecordingExecutorControlAgent(
+        error=RuntimeError("Synthetic Agent 4 failure.")
+    )
+
+    orchestrator = SentinelOpsOrchestrator(
+        anomaly_detector=detector,
+        diagnostician=DiagnosticianAgent(),
+        runbook_generator=RunbookGeneratorAgent(),
+        executor_control_agent=executor_control,
+    )
+
+    result = await orchestrator.run()
+
+    assert result.status == PipelineStatus.FAILED
+    assert result.failed_stage == PipelineStage.EXECUTOR_CONTROL
+    assert "Synthetic Agent 4 failure" in result.error
+
+    assert result.anomaly_report is not None
+    assert result.diagnostic_report is not None
+    assert result.runbooks
+    assert result.executor_control_report is None
+
+    assert len(executor_control.calls) == 1

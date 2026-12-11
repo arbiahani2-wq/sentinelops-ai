@@ -144,3 +144,70 @@ def test_orchestrator_factory_forwards_action_registry(monkeypatch):
     )
 
     assert captured["action_registry"] is registry
+
+
+def test_orchestrator_factory_disables_executor_control_by_default(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_anomaly_detector_agent",
+        lambda *args, **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_diagnostician_agent",
+        lambda **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_runbook_generator_agent",
+        lambda **kwargs: object(),
+    )
+
+    orchestrator = create_sentinelops_orchestrator(
+        prometheus_client=object(),
+    )
+
+    assert orchestrator._executor_control_agent is None
+
+
+def test_orchestrator_factory_shares_action_registry_with_agent_4(
+    monkeypatch,
+):
+    registry = ActionRegistry(
+        [
+            ActionDefinition(
+                action_ref="restart_service",
+                description="Restart an affected service.",
+            )
+        ]
+    )
+
+    class FakeRunbookGenerator:
+        def __init__(self, action_registry):
+            self._action_registry = action_registry
+
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_anomaly_detector_agent",
+        lambda *args, **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_diagnostician_agent",
+        lambda **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "sentinelops.agents.factory.create_runbook_generator_agent",
+        lambda *, catalog=None, enricher=None, action_registry=None:
+            FakeRunbookGenerator(action_registry),
+    )
+
+    orchestrator = create_sentinelops_orchestrator(
+        prometheus_client=object(),
+        action_registry=registry,
+        enable_executor_control=True,
+    )
+
+    agent_4 = orchestrator._executor_control_agent
+
+    assert agent_4 is not None
+    assert orchestrator._runbook_generator._action_registry is registry
+    assert agent_4._execution_engine._action_registry is registry
+    assert agent_4._execution_engine._executor_registry._executors == {}
